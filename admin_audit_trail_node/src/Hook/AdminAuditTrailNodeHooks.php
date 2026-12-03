@@ -38,6 +38,7 @@ class AdminAuditTrailNodeHooks {
       ]),
       'ref_numeric' => $node->id(),
       'ref_char' => $node->getTitle(),
+      'ref_entity' => $node,
     ];
     admin_audit_trail_insert($log);
   }
@@ -56,6 +57,7 @@ class AdminAuditTrailNodeHooks {
       ]),
       'ref_numeric' => $node->id(),
       'ref_char' => $node->getTitle(),
+      'ref_entity' => $node,
     ];
     admin_audit_trail_insert($log);
   }

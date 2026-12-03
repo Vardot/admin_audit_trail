@@ -5,11 +5,16 @@ declare(strict_types=1);
 namespace Drupal\admin_audit_trail;
 
 use Drupal\Component\Datetime\TimeInterface;
+use Drupal\Component\Serialization\Json;
 use Drupal\Component\Utility\Unicode;
 use Drupal\Core\Cache\Cache;
 use Drupal\Core\Config\ConfigFactoryInterface;
 use Drupal\Core\Database\Connection;
+use Drupal\Core\Entity\ContentEntityTypeInterface;
+use Drupal\Core\Entity\FieldableEntityInterface;
+use Drupal\Core\Entity\TranslatableInterface;
 use Drupal\Core\Extension\ModuleHandlerInterface;
+use Drupal\Core\Field\FieldDefinitionInterface;
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\Core\Render\Element;
 use Drupal\Core\Session\AccountProxyInterface;
@@ -73,6 +78,10 @@ class AdminAuditTrailLogger {
    *     Reference to numeric id. Optional.
    *   - {string} ref_char
    *     Reference to alphabetical id. Optional.
+   *   - {\Drupal\Core\Entity\FieldableEntityInterface} ref_entity
+   *     The saved entity. When "Record changed fields" is on, its changes
+   *     against the previous version are stored as a redacted JSON
+   *     changelist. Optional.
    */
   public function insert(array &$log): void {
     if ($this->isCliRequest()) {
@@ -109,6 +118,21 @@ class AdminAuditTrailLogger {
       $log['ref_numeric'] = NULL;
     }
 
+    // Optionally record which fields changed on the referenced entity. A handler
+    // can pass the saved entity as $log['ref_entity']; the diff against its
+    // previous version is stored as a redacted JSON changelist.
+    if (empty($log['field_changes'])) {
+      $log['field_changes'] = NULL;
+      if ($this->configFactory->get('admin_audit_trail.settings')->get('store_field_changes')
+        && isset($log['ref_entity'])
+        && $log['ref_entity'] instanceof FieldableEntityInterface) {
+        $changes = $this->fieldChangelist($log['ref_entity']);
+        if ($changes) {
+          $log['field_changes'] = Json::encode($changes);
+        }
+      }
+    }
+
     // Allow the altering of the log array.
     $this->moduleHandler->invokeAll('admin_audit_trail_log_alter', ['log' => &$log]);
 
@@ -133,6 +157,7 @@ class AdminAuditTrailLogger {
       'path' => self::safeTruncate($log['path'], 255),
       'ref_char' => $log['ref_char'],
       'ref_numeric' => $log['ref_numeric'],
+      'field_changes' => $log['field_changes'],
     ];
 
     if (isset($log['lid'])) {
@@ -259,6 +284,116 @@ class AdminAuditTrailLogger {
         $this->addSubmitHandler($element[$key], $callback);
       }
     }
+  }
+
+  /**
+   * Builds a redacted changelist of the fields that changed on a saved entity.
+   *
+   * Compares the saved entity against its previous version and returns the
+   * fields whose values changed. Sensitive fields (passwords and any
+   * "password" field type) are recorded as changed without their values, so
+   * the audit log never stores password hashes or similar secrets.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity that was just saved.
+   *
+   * @return array
+   *   A map of field name => ['from' => ..., 'to' => ...] for changed fields,
+   *   or ['changed' => TRUE] for redacted sensitive fields. Empty when nothing
+   *   changed or there is no previous version to compare against.
+   */
+  public function fieldChangelist(FieldableEntityInterface $entity): array {
+    // EntityInterface::getOriginal() was added in Drupal 11.2; fall back to the
+    // dynamic property on older cores.
+    $original = method_exists($entity, 'getOriginal')
+      ? $entity->getOriginal()
+      : ($entity->original ?? NULL);
+    if (!$original instanceof FieldableEntityInterface) {
+      return [];
+    }
+
+    // Compare the same translation on both sides.
+    $langcode = $entity->language()->getId();
+    if ($original instanceof TranslatableInterface && $original->hasTranslation($langcode)) {
+      $original = $original->getTranslation($langcode);
+    }
+
+    // Fields the storage bumps on every save would show as a change on each
+    // update; skip them so the changelist only reflects real content edits.
+    $skip = $this->changelistSkipFields($entity);
+
+    $changes = [];
+    foreach ($entity->getFieldDefinitions() as $field_name => $definition) {
+      if (in_array($field_name, $skip, TRUE) || $definition->isComputed()) {
+        continue;
+      }
+      if (!$original->hasField($field_name)) {
+        continue;
+      }
+      $items = $entity->get($field_name);
+      $original_items = $original->get($field_name);
+      if (!$items->hasAffectingChanges($original_items, $langcode)) {
+        continue;
+      }
+      if (self::fieldIsSensitive($field_name, $definition)) {
+        $changes[$field_name] = ['changed' => TRUE];
+      }
+      else {
+        $changes[$field_name] = [
+          'from' => $original_items->getValue(),
+          'to' => $items->getValue(),
+        ];
+      }
+    }
+
+    return $changes;
+  }
+
+  /**
+   * Lists the auto-managed fields to exclude from an entity's changelist.
+   *
+   * The revision id, the revision metadata fields and the "changed" timestamp
+   * are updated by the storage on every save, so they are not content changes.
+   *
+   * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+   *   The entity being compared.
+   *
+   * @return string[]
+   *   The field machine names to skip.
+   */
+  protected function changelistSkipFields(FieldableEntityInterface $entity): array {
+    $entity_type = $entity->getEntityType();
+
+    $skip = ['changed'];
+    if ($entity_type->hasKey('revision')) {
+      $skip[] = $entity_type->getKey('revision');
+    }
+    // Revision metadata keys are only declared on content entity types.
+    if ($entity_type instanceof ContentEntityTypeInterface) {
+      foreach ($entity_type->getRevisionMetadataKeys() as $field_name) {
+        $skip[] = $field_name;
+      }
+    }
+
+    return $skip;
+  }
+
+  /**
+   * Determines whether a field's values are too sensitive to store verbatim.
+   *
+   * @param string $field_name
+   *   The field machine name.
+   * @param \Drupal\Core\Field\FieldDefinitionInterface $definition
+   *   The field definition.
+   *
+   * @return bool
+   *   TRUE if the field's values must be redacted from the changelist.
+   */
+  public static function fieldIsSensitive(string $field_name, FieldDefinitionInterface $definition): bool {
+    // Never store password hashes: redact the user password field and any
+    // field declared with the "password" type.
+    return in_array($field_name, ['pass'], TRUE)
+      || in_array($definition->getType(), ['password'], TRUE);
   }
 
   /**

@@ -5,6 +5,7 @@
  * Track the logs of form submissions or other actions that performed by user.
  */
 
+use Drupal\Core\Entity\FieldableEntityInterface;
 use Drupal\Core\Hook\Attribute\LegacyHook;
 use Drupal\admin_audit_trail\AdminAuditTrailLogger;
 use Drupal\admin_audit_trail\Hook\AdminAuditTrailHooks;
@@ -107,6 +108,19 @@ function admin_audit_trail_add_submit_handler(array &$element, $callback) {
  */
 function admin_audit_trail_safe_truncate($value, $max_length = 255) {
   return AdminAuditTrailLogger::safeTruncate($value, $max_length);
+}
+
+/**
+ * Builds a redacted changelist of the fields that changed on a saved entity.
+ *
+ * @param \Drupal\Core\Entity\FieldableEntityInterface $entity
+ *   The entity that was just saved.
+ *
+ * @return array
+ *   The changelist, see AdminAuditTrailLogger::fieldChangelist().
+ */
+function _admin_audit_trail_field_changelist(FieldableEntityInterface $entity) {
+  return \Drupal::service(AdminAuditTrailLogger::class)->fieldChangelist($entity);
 }
 
 /**

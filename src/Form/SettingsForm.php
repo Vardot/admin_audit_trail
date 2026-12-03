@@ -56,6 +56,13 @@ final class SettingsForm extends ConfigFormBase {
       '#type' => 'checkbox',
     ];
 
+    $form['store_field_changes'] = [
+      '#default_value' => $config->get('store_field_changes'),
+      '#description' => $this->t('Record which fields changed (with their old and new values) for the referenced entity on each logged event. Sensitive fields such as passwords are redacted. This increases the size of the log; leave disabled unless you need field-level change history.'),
+      '#title' => $this->t('Record changed fields'),
+      '#type' => 'checkbox',
+    ];
+
     return parent::buildForm($form, $form_state);
   }
 
@@ -67,6 +74,7 @@ final class SettingsForm extends ConfigFormBase {
       ->set('filter_expanded', $form_state->getValue('filter_expanded'))
       ->set('admin_audit_trail_row_limit', $form_state->getValue('admin_audit_trail_row_limit'))
       ->set('log_cli', (bool) $form_state->getValue('log_cli'))
+      ->set('store_field_changes', (bool) $form_state->getValue('store_field_changes'))
       ->save();
 
     parent::submitForm($form, $form_state);

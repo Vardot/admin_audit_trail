@@ -14,6 +14,8 @@ Feature: Admin Audit Trail - the settings form
     And the "settings row limit" element should be visible
     And the "settings log cli" element should be visible
     And I should see "Log CLI events"
+    And the "settings store field changes" element should be visible
+    And I should see "Record changed fields"
     And I should see the button "Save configuration"
 
   Scenario: Enabling CLI logging persists
@@ -30,4 +32,13 @@ Feature: Admin Audit Trail - the settings form
     When I check "Filters Expanded"
     And I press "Save configuration"
     Then the "drupal status messages" element should be visible
+    And there should be no JavaScript errors
+
+  Scenario: Enabling field-change recording persists
+    When I check "Record changed fields"
+    And I press "Save configuration"
+    Then I should see "The configuration options have been saved."
+    When I uncheck "Record changed fields"
+    And I press "Save configuration"
+    Then I should see "The configuration options have been saved."
     And there should be no JavaScript errors

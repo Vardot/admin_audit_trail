@@ -12,3 +12,6 @@ admin_audit_trail.settings:
     log_cli:
       type: boolean
       label: 'Log events triggered from the command line (CLI).'
+    store_field_changes:
+      type: boolean
+      label: 'Record the list of changed fields for referenced entities.'

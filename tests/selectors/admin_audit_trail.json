@@ -58,6 +58,7 @@
     "settings form": "form#admin-audit-trail-settings-form",
     "settings filter expanded": "#edit-filter-expanded",
     "settings row limit": "#edit-admin-audit-trail-row-limit",
+    "settings store field changes": "#edit-store-field-changes",
     "settings submit": "#edit-submit",
     "menu audit report link": "a[href$='/admin/reports/audit-trail']",
     "menu audit settings link": "a[href$='/admin/config/development/audit-trail/settings']",

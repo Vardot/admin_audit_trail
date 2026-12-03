@@ -5,6 +5,7 @@
  * Install, update and uninstall functions for the admin_audit_trail module.
  */
 
+use Drupal\Core\Database\Database;
 use Drupal\admin_audit_trail\AdminAuditTrailReportView;
 
 /**
@@ -70,6 +71,12 @@ function admin_audit_trail_schema() {
         'description' => 'The event timestamp.',
         'type' => 'int',
         'not null' => TRUE,
+      ],
+      'field_changes' => [
+        'description' => 'JSON-encoded list of changed fields (from/to values) for the referenced entity, with sensitive fields redacted. NULL when change tracking is disabled or nothing changed.',
+        'type' => 'blob',
+        'size' => 'big',
+        'not null' => FALSE,
       ],
     ],
     'primary key' => ['lid'],
@@ -143,4 +150,24 @@ function admin_audit_trail_update_10003() {
  */
 function admin_audit_trail_update_10004() {
   return AdminAuditTrailReportView::ensure();
+}
+
+/**
+ * Add the "field_changes" column and its opt-in setting.
+ */
+function admin_audit_trail_update_10005() {
+  $schema = Database::getConnection()->schema();
+  if (!$schema->fieldExists('admin_audit_trail', 'field_changes')) {
+    $schema->addField('admin_audit_trail', 'field_changes', [
+      'description' => 'JSON-encoded list of changed fields (from/to values) for the referenced entity, with sensitive fields redacted. NULL when change tracking is disabled or nothing changed.',
+      'type' => 'blob',
+      'size' => 'big',
+      'not null' => FALSE,
+    ]);
+  }
+
+  $config = \Drupal::configFactory()->getEditable('admin_audit_trail.settings');
+  if ($config->get('store_field_changes') === NULL) {
+    $config->set('store_field_changes', FALSE)->save(TRUE);
+  }
 }

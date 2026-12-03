@@ -82,6 +82,44 @@ You must have the **"Configure Admin Audit Trail"** permission to access configu
 - Oldest entries (by timestamp) are removed first
 - Deleted logs cannot be recovered
 
+### 3. Record changed fields
+
+**Setting Name**: Record changed fields
+
+**Machine name**: `store_field_changes`
+
+**Location**: Admin Audit Trail Settings page
+
+**Description**: When enabled, each logged event for a supported entity also
+records **which fields changed**, with their old and new values, as a JSON
+changelist stored in the `field_changes` column.
+
+**Redaction & noise control**:
+- Sensitive fields (the user password and any `password`-type field) are
+  recorded as changed **without** storing their values, so password hashes are
+  never written to the log.
+- Auto-managed fields that change on every save (revision id, revision
+  metadata, the `changed` timestamp) are excluded, so the changelist reflects
+  real content edits only.
+
+**Options**:
+- **Checked**: Store the field changelist for supported entities.
+- **Unchecked**: Do not store field changes (the default).
+
+**Default Value**: Unchecked
+
+**When to Use**:
+
+✓ **Enable** if:
+- You need a field-level history of what changed (compliance, investigations)
+
+✓ **Disable** if:
+- You only need the high-level event record
+- Database size is a concern (the changelist increases per-row storage)
+
+**Impact**: Increases the size of each log row that records a change. Sites can
+further restrict what is stored via `hook_admin_audit_trail_log_alter()`.
+
 ### Choosing the Right Retention Limit
 
 #### Unlimited (All)
