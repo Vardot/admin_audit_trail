@@ -7,8 +7,9 @@ admin_audit_trail_logger.settings:
       label: 'Logging mode'
       constraints:
         Choice:
-          - hybrid
-          - psr3_only
+          choices:
+            - hybrid
+            - psr3_only
     channel:
       type: string
       label: 'PSR-3 logger channel'
