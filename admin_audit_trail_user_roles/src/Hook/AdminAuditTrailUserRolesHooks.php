@@ -5,6 +5,7 @@ namespace Drupal\admin_audit_trail_user_roles\Hook;
 use Drupal\Core\Entity\EntityTypeManagerInterface;
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\user\UserInterface;
 
 /**
  * Hook implementations for admin_audit_trail_user_roles.
@@ -39,8 +40,10 @@ class AdminAuditTrailUserRolesHooks {
    * Implements hook_user_update().
    */
   #[Hook('user_update')]
-  public function userUpdate($account) {
-    $original_roles = $account->original->getRoles();
+  public function userUpdate(UserInterface $account) {
+    // The magic "original" property is removed in Drupal 12.
+    $original = method_exists($account, 'getOriginal') ? $account->getOriginal() : ($account->original ?? NULL);
+    $original_roles = $original instanceof UserInterface ? $original->getRoles() : $account->getRoles();
     $current_roles = $account->getRoles();
     $role_operations = [
       'role_added' => array_diff($current_roles, $original_roles),

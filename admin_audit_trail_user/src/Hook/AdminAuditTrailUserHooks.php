@@ -4,6 +4,7 @@ namespace Drupal\admin_audit_trail_user\Hook;
 
 use Drupal\Core\Hook\Attribute\Hook;
 use Drupal\Core\StringTranslation\StringTranslationTrait;
+use Drupal\user\UserInterface;
 
 /**
  * Hook implementations for admin_audit_trail_user.
@@ -46,15 +47,18 @@ class AdminAuditTrailUserHooks {
    * Implements hook_user_update().
    */
   #[Hook('user_update')]
-  public function userUpdate($account) {
+  public function userUpdate(UserInterface $account) {
+    // The magic "original" property is removed in Drupal 12.
+    $original = method_exists($account, 'getOriginal') ? $account->getOriginal() : ($account->original ?? NULL);
+    $original = $original instanceof UserInterface ? $original : $account;
     $log = [
       'type' => 'user',
       'operation' => 'update',
       'description' => $this->t('%name (uid %uid)', [
-        '%name' => $account->original->getDisplayName(),
-        '%uid' => $account->original->id(),
+        '%name' => $original->getDisplayName(),
+        '%uid' => $original->id(),
       ]),
-      'ref_numeric' => $account->original->id(),
+      'ref_numeric' => $original->id(),
       'ref_char' => $account->getDisplayName(),
     ];
     admin_audit_trail_insert($log);

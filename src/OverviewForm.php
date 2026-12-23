@@ -213,19 +213,19 @@ class OverviewForm extends FormBase implements ContainerInjectionInterface {
     ];
 
     $header = [
-        [
-          'data' => $this->t('Updated'),
-          'field' => 'created',
-          'sort' => 'desc',
-        ],
-        ['data' => $this->t('Type'), 'field' => 'type'],
-        ['data' => $this->t('Operation'), 'field' => 'operation'],
-        ['data' => $this->t('Path'), 'field' => 'path'],
-        ['data' => $this->t('Description'), 'field' => 'description'],
-        ['data' => $this->t('User'), 'field' => 'uid'],
-        ['data' => $this->t('IP'), 'field' => 'ip'],
-        ['data' => $this->t('ID'), 'field' => 'ref_numeric'],
-        ['data' => $this->t('Name'), 'field' => 'ref_char'],
+      [
+        'data' => $this->t('Updated'),
+        'field' => 'created',
+        'sort' => 'desc',
+      ],
+      ['data' => $this->t('Type'), 'field' => 'type'],
+      ['data' => $this->t('Operation'), 'field' => 'operation'],
+      ['data' => $this->t('Path'), 'field' => 'path'],
+      ['data' => $this->t('Description'), 'field' => 'description'],
+      ['data' => $this->t('User'), 'field' => 'uid'],
+      ['data' => $this->t('IP'), 'field' => 'ip'],
+      ['data' => $this->t('ID'), 'field' => 'ref_numeric'],
+      ['data' => $this->t('Name'), 'field' => 'ref_char'],
     ];
 
     $this->getFiltersFromUrl($form);
@@ -244,15 +244,15 @@ class OverviewForm extends FormBase implements ContainerInjectionInterface {
     foreach ($result as $record) {
       $userLink = $this->getUserData($record->uid);
       $rows[] = [
-          ['data' => date("Y-m-d H:i:s", $record->created)],
-          ['data' => $record->type],
-          ['data' => $record->operation],
-          ['data' => $record->path],
-          ['data' => strip_tags($record->description)],
-          ['data' => $userLink],
-          ['data' => $record->ip],
-          ['data' => $record->ref_numeric],
-          ['data' => $record->ref_char],
+        ['data' => date("Y-m-d H:i:s", $record->created)],
+        ['data' => $record->type],
+        ['data' => $record->operation],
+        ['data' => $record->path],
+        ['data' => strip_tags($record->description)],
+        ['data' => $userLink],
+        ['data' => $record->ip],
+        ['data' => $record->ref_numeric],
+        ['data' => $record->ref_char],
       ];
     }
 
